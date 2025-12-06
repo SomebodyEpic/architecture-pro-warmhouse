@@ -1,0 +1,560 @@
+openapi: 3.0.3
+info:
+  title: Device Service API
+  description: API для управления умными устройствами в экосистеме "Тёплый дом"
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@warmhouse.ru
+
+servers:
+  - url: http://localhost:8082/api/v1
+    description: Development server
+  - url: https://api.warmhouse.ru/devices/v1
+    description: Production server
+
+tags:
+  - name: devices
+    description: Операции с устройствами
+  - name: device-types
+    description: Типы устройств
+  - name: commands
+    description: Команды управления устройствами
+
+paths:
+  /devices:
+    get:
+      tags:
+        - devices
+      summary: Получить список устройств
+      description: Возвращает список всех устройств с возможностью фильтрации
+      operationId: getDevices
+      parameters:
+        - name: house_id
+          in: query
+          description: Фильтр по идентификатору дома
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: query
+          description: Фильтр по типу устройства
+          schema:
+            type: string
+            enum: [thermostat, temperature_sensor, light, gate, camera]
+        - name: status
+          in: query
+          description: Фильтр по статусу
+          schema:
+            type: string
+            enum: [online, offline, error]
+        - name: page
+          in: query
+          description: Номер страницы
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          description: Количество записей на странице
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceListResponse'
+              example:
+                data:
+                  - id: "550e8400-e29b-41d4-a716-446655440000"
+                    name: "Термостат гостиная"
+                    type: "thermostat"
+                    house_id: "123e4567-e89b-12d3-a456-426614174000"
+                    serial_number: "TH-2024-001"
+                    status: "online"
+                    is_online: true
+                    created_at: "2024-01-15T10:30:00Z"
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 45
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - devices
+      summary: Зарегистрировать новое устройство
+      description: Регистрирует новое устройство в системе
+      operationId: createDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDeviceRequest'
+            example:
+              name: "Термостат спальня"
+              type_id: "d290f1ee-6c54-4b01-90e6-d701748f0851"
+              house_id: "123e4567-e89b-12d3-a456-426614174000"
+              room_id: "789e0123-e89b-12d3-a456-426614174000"
+              serial_number: "TH-2024-002"
+      responses:
+        '201':
+          description: Устройство успешно создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Устройство с таким серийным номером уже существует
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /devices/{deviceId}:
+    get:
+      tags:
+        - devices
+      summary: Получить устройство по ID
+      description: Возвращает детальную информацию об устройстве
+      operationId: getDeviceById
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      tags:
+        - devices
+      summary: Обновить устройство
+      description: Обновляет информацию об устройстве
+      operationId: updateDevice
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDeviceRequest'
+      responses:
+        '200':
+          description: Устройство успешно обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      tags:
+        - devices
+      summary: Удалить устройство
+      description: Удаляет устройство из системы
+      operationId: deleteDevice
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '204':
+          description: Устройство успешно удалено
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /devices/{deviceId}/state:
+    get:
+      tags:
+        - devices
+      summary: Получить состояние устройства
+      description: Возвращает текущее состояние устройства
+      operationId: getDeviceState
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceStateResponse'
+              example:
+                device_id: "550e8400-e29b-41d4-a716-446655440000"
+                is_on: true
+                properties:
+                  target_temperature: 22.5
+                  current_temperature: 21.8
+                  mode: "heating"
+                updated_at: "2024-01-15T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /devices/{deviceId}/commands:
+    post:
+      tags:
+        - commands
+      summary: Отправить команду устройству
+      description: Отправляет команду управления устройству
+      operationId: sendCommand
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceCommandRequest'
+            example:
+              command_type: "set_temperature"
+              parameters:
+                target_temperature: 23.0
+      responses:
+        '202':
+          description: Команда принята к выполнению
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+              example:
+                command_id: "cmd-550e8400-e29b-41d4-a716-446655440000"
+                status: "pending"
+                created_at: "2024-01-15T14:35:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /device-types:
+    get:
+      tags:
+        - device-types
+      summary: Получить список типов устройств
+      description: Возвращает список всех поддерживаемых типов устройств
+      operationId: getDeviceTypes
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeviceType'
+
+components:
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      description: Уникальный идентификатор устройства
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Device:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Уникальный идентификатор устройства
+        name:
+          type: string
+          description: Название устройства
+        type:
+          type: string
+          description: Тип устройства
+        type_id:
+          type: string
+          format: uuid
+          description: ID типа устройства
+        house_id:
+          type: string
+          format: uuid
+          description: ID дома
+        room_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID комнаты
+        serial_number:
+          type: string
+          description: Серийный номер
+        manufacturer:
+          type: string
+          nullable: true
+          description: Производитель
+        model:
+          type: string
+          nullable: true
+          description: Модель
+        firmware_version:
+          type: string
+          nullable: true
+          description: Версия прошивки
+        status:
+          type: string
+          enum: [active, inactive, error, maintenance]
+          description: Статус устройства
+        is_online:
+          type: boolean
+          description: Онлайн статус
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Время последней активности
+        created_at:
+          type: string
+          format: date-time
+          description: Дата создания
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Дата обновления
+
+    DeviceResponse:
+      allOf:
+        - $ref: '#/components/schemas/Device'
+
+    DeviceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    CreateDeviceRequest:
+      type: object
+      required:
+        - name
+        - type_id
+        - house_id
+        - serial_number
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        type_id:
+          type: string
+          format: uuid
+        house_id:
+          type: string
+          format: uuid
+        room_id:
+          type: string
+          format: uuid
+        serial_number:
+          type: string
+          minLength: 1
+          maxLength: 100
+        manufacturer:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+
+    UpdateDeviceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        room_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive, maintenance]
+
+    DeviceStateResponse:
+      type: object
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        is_on:
+          type: boolean
+        properties:
+          type: object
+          additionalProperties: true
+        updated_at:
+          type: string
+          format: date-time
+
+    DeviceCommandRequest:
+      type: object
+      required:
+        - command_type
+      properties:
+        command_type:
+          type: string
+          enum: [turn_on, turn_off, set_temperature, set_brightness, open, close, get_status]
+        parameters:
+          type: object
+          additionalProperties: true
+
+    CommandResponse:
+      type: object
+      properties:
+        command_id:
+          type: string
+        status:
+          type: string
+          enum: [pending, executing, success, failed]
+        created_at:
+          type: string
+          format: date-time
+        executed_at:
+          type: string
+          format: date-time
+          nullable: true
+        error_message:
+          type: string
+          nullable: true
+
+    DeviceType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+          enum: [climate, lighting, security, gates, sensors]
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Код ошибки
+        message:
+          type: string
+          description: Описание ошибки
+        details:
+          type: object
+          additionalProperties: true
+          description: Дополнительные детали
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "VALIDATION_ERROR"
+            message: "Invalid request parameters"
+            details:
+              field: "name"
+              reason: "must not be empty"
+
+    Unauthorized:
+      description: Не авторизован
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "UNAUTHORIZED"
+            message: "Authentication required"
+
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "NOT_FOUND"
+            message: "Device not found"
+
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error: "INTERNAL_ERROR"
+            message: "An unexpected error occurred"
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []
+

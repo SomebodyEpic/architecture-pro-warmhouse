@@ -1,0 +1,275 @@
+@startuml ER_Diagram
+
+title Экосистема "Тёплый дом" - ER-диаграмма
+
+!define TABLE(name) entity name << (T,#FFAAAA) >>
+!define PRIMARY_KEY(x) <b><u>x</u></b>
+!define FOREIGN_KEY(x) <i>x</i>
+!define NOT_NULL(x) <b>x</b>
+
+skinparam entity {
+    BackgroundColor #F0F0F0
+    BorderColor #333333
+}
+
+' ==================== USERS & HOUSES ====================
+
+TABLE(users) {
+    PRIMARY_KEY(id) : UUID
+    --
+    NOT_NULL(email) : VARCHAR(255)
+    NOT_NULL(password_hash) : VARCHAR(255)
+    NOT_NULL(first_name) : VARCHAR(100)
+    NOT_NULL(last_name) : VARCHAR(100)
+    phone : VARCHAR(20)
+    NOT_NULL(role) : user_role
+    NOT_NULL(status) : user_status
+    NOT_NULL(created_at) : TIMESTAMP
+    updated_at : TIMESTAMP
+}
+
+TABLE(houses) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(owner_id) : UUID
+    NOT_NULL(name) : VARCHAR(100)
+    NOT_NULL(address) : VARCHAR(255)
+    city : VARCHAR(100)
+    country : VARCHAR(100)
+    timezone : VARCHAR(50)
+    NOT_NULL(created_at) : TIMESTAMP
+    updated_at : TIMESTAMP
+}
+
+TABLE(user_house_access) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(user_id) : UUID
+    FOREIGN_KEY(house_id) : UUID
+    NOT_NULL(access_level) : access_level
+    NOT_NULL(granted_at) : TIMESTAMP
+    expires_at : TIMESTAMP
+}
+
+' ==================== DEVICES ====================
+
+TABLE(device_types) {
+    PRIMARY_KEY(id) : UUID
+    --
+    NOT_NULL(name) : VARCHAR(50)
+    NOT_NULL(code) : VARCHAR(30)
+    description : TEXT
+    NOT_NULL(category) : device_category
+    icon : VARCHAR(100)
+    NOT_NULL(created_at) : TIMESTAMP
+}
+
+TABLE(devices) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(type_id) : UUID
+    FOREIGN_KEY(house_id) : UUID
+    FOREIGN_KEY(room_id) : UUID
+    NOT_NULL(name) : VARCHAR(100)
+    NOT_NULL(serial_number) : VARCHAR(100)
+    manufacturer : VARCHAR(100)
+    model : VARCHAR(100)
+    firmware_version : VARCHAR(50)
+    NOT_NULL(status) : device_status
+    NOT_NULL(is_online) : BOOLEAN
+    last_seen_at : TIMESTAMP
+    NOT_NULL(created_at) : TIMESTAMP
+    updated_at : TIMESTAMP
+}
+
+TABLE(rooms) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(house_id) : UUID
+    NOT_NULL(name) : VARCHAR(100)
+    floor : INTEGER
+    area_sqm : DECIMAL(10,2)
+    NOT_NULL(created_at) : TIMESTAMP
+}
+
+TABLE(device_states) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(device_id) : UUID
+    NOT_NULL(is_on) : BOOLEAN
+    properties : JSONB
+    NOT_NULL(updated_at) : TIMESTAMP
+}
+
+' ==================== TELEMETRY ====================
+
+TABLE(telemetry_data) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(device_id) : UUID
+    NOT_NULL(metric_type) : VARCHAR(50)
+    NOT_NULL(value) : DECIMAL(15,6)
+    unit : VARCHAR(20)
+    NOT_NULL(timestamp) : TIMESTAMP
+    metadata : JSONB
+}
+
+TABLE(telemetry_aggregates) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(device_id) : UUID
+    NOT_NULL(metric_type) : VARCHAR(50)
+    NOT_NULL(period_start) : TIMESTAMP
+    NOT_NULL(period_end) : TIMESTAMP
+    NOT_NULL(aggregation_type) : aggregation_type
+    NOT_NULL(value) : DECIMAL(15,6)
+    sample_count : INTEGER
+}
+
+' ==================== AUTOMATION ====================
+
+TABLE(scenarios) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(house_id) : UUID
+    FOREIGN_KEY(created_by) : UUID
+    NOT_NULL(name) : VARCHAR(100)
+    description : TEXT
+    NOT_NULL(is_active) : BOOLEAN
+    NOT_NULL(created_at) : TIMESTAMP
+    updated_at : TIMESTAMP
+}
+
+TABLE(scenario_triggers) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(scenario_id) : UUID
+    NOT_NULL(trigger_type) : trigger_type
+    NOT_NULL(conditions) : JSONB
+    NOT_NULL(created_at) : TIMESTAMP
+}
+
+TABLE(scenario_actions) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(scenario_id) : UUID
+    FOREIGN_KEY(target_device_id) : UUID
+    NOT_NULL(action_type) : VARCHAR(50)
+    NOT_NULL(parameters) : JSONB
+    NOT_NULL(execution_order) : INTEGER
+    delay_seconds : INTEGER
+}
+
+' ==================== COMMANDS & EVENTS ====================
+
+TABLE(device_commands) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(device_id) : UUID
+    FOREIGN_KEY(initiated_by) : UUID
+    NOT_NULL(command_type) : VARCHAR(50)
+    parameters : JSONB
+    NOT_NULL(status) : command_status
+    NOT_NULL(created_at) : TIMESTAMP
+    executed_at : TIMESTAMP
+    error_message : TEXT
+}
+
+TABLE(event_log) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(device_id) : UUID
+    FOREIGN_KEY(house_id) : UUID
+    FOREIGN_KEY(user_id) : UUID
+    NOT_NULL(event_type) : VARCHAR(50)
+    NOT_NULL(event_data) : JSONB
+    NOT_NULL(created_at) : TIMESTAMP
+}
+
+' ==================== NOTIFICATIONS ====================
+
+TABLE(notifications) {
+    PRIMARY_KEY(id) : UUID
+    --
+    FOREIGN_KEY(user_id) : UUID
+    FOREIGN_KEY(house_id) : UUID
+    NOT_NULL(type) : notification_type
+    NOT_NULL(title) : VARCHAR(200)
+    NOT_NULL(message) : TEXT
+    NOT_NULL(is_read) : BOOLEAN
+    NOT_NULL(created_at) : TIMESTAMP
+    read_at : TIMESTAMP
+}
+
+' ==================== RELATIONSHIPS ====================
+
+users ||--o{ houses : "owns"
+users ||--o{ user_house_access : "has access"
+houses ||--o{ user_house_access : "shared with"
+
+houses ||--o{ rooms : "contains"
+houses ||--o{ devices : "has"
+rooms ||--o{ devices : "located in"
+
+device_types ||--o{ devices : "categorizes"
+
+devices ||--|| device_states : "has state"
+devices ||--o{ telemetry_data : "produces"
+devices ||--o{ telemetry_aggregates : "aggregated"
+devices ||--o{ device_commands : "receives"
+
+houses ||--o{ scenarios : "has"
+users ||--o{ scenarios : "creates"
+scenarios ||--o{ scenario_triggers : "triggered by"
+scenarios ||--o{ scenario_actions : "performs"
+devices ||--o{ scenario_actions : "target of"
+
+devices ||--o{ event_log : "generates"
+houses ||--o{ event_log : "logs"
+users ||--o{ event_log : "initiates"
+
+users ||--o{ notifications : "receives"
+houses ||--o{ notifications : "related to"
+
+users ||--o{ device_commands : "initiates"
+
+' ==================== ENUMS (as notes) ====================
+
+note right of users
+  <b>user_role:</b>
+  OWNER, ADMIN, USER, GUEST
+  
+  <b>user_status:</b>
+  ACTIVE, INACTIVE, BLOCKED
+end note
+
+note right of devices
+  <b>device_status:</b>
+  ACTIVE, INACTIVE, ERROR, MAINTENANCE
+  
+  <b>device_category:</b>
+  CLIMATE, LIGHTING, SECURITY, GATES, SENSORS
+end note
+
+note right of telemetry_aggregates
+  <b>aggregation_type:</b>
+  HOURLY, DAILY, WEEKLY, MONTHLY
+end note
+
+note right of scenario_triggers
+  <b>trigger_type:</b>
+  TIME, DEVICE_STATE, TELEMETRY, MANUAL
+end note
+
+note right of device_commands
+  <b>command_status:</b>
+  PENDING, EXECUTING, SUCCESS, FAILED
+end note
+
+note right of notifications
+  <b>notification_type:</b>
+  ALERT, INFO, WARNING, SYSTEM
+end note
+
+@enduml
+
