@@ -1,0 +1,50 @@
+@startuml C4_Component_DeviceService
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Device Service - Диаграмма компонентов
+
+Container_Boundary(device_service, "Device Service") {
+    Component(api_controller, "API Controller", "FastAPI Router", "Обрабатывает HTTP запросы, валидация входных данных")
+    
+    Component(device_manager, "Device Manager", "Python Class", "Бизнес-логика управления устройствами")
+    
+    Component(command_handler, "Command Handler", "Python Class", "Обработка и отправка команд на устройства")
+    
+    Component(device_registry, "Device Registry", "Python Class", "Регистрация и поиск устройств")
+    
+    Component(state_manager, "State Manager", "Python Class", "Управление состоянием устройств")
+    
+    Component(event_publisher, "Event Publisher", "Python Class", "Публикация событий в брокер сообщений")
+    
+    Component(device_repository, "Device Repository", "SQLAlchemy", "Доступ к данным устройств в БД")
+    
+    Component(protocol_adapter, "Protocol Adapter", "Python Class", "Адаптеры для различных протоколов устройств (MQTT, HTTP, Zigbee)")
+}
+
+ContainerDb(device_db, "Device Database", "PostgreSQL", "Хранение данных устройств")
+ContainerQueue(message_broker, "Message Broker", "RabbitMQ", "Очередь сообщений")
+System_Ext(devices, "Умные устройства", "Физические устройства")
+
+Rel(api_controller, device_manager, "Вызывает")
+Rel(api_controller, device_registry, "Использует")
+
+Rel(device_manager, command_handler, "Делегирует команды")
+Rel(device_manager, state_manager, "Обновляет состояние")
+Rel(device_manager, device_repository, "CRUD операции")
+
+Rel(device_registry, device_repository, "Поиск устройств")
+
+Rel(command_handler, protocol_adapter, "Отправляет команды")
+Rel(command_handler, event_publisher, "Публикует события")
+
+Rel(state_manager, device_repository, "Сохраняет состояние")
+Rel(state_manager, event_publisher, "Публикует изменения")
+
+Rel(device_repository, device_db, "SQL запросы", "PostgreSQL")
+Rel(event_publisher, message_broker, "Публикует", "AMQP")
+Rel(protocol_adapter, devices, "Управляет", "MQTT/HTTP")
+
+@enduml
+

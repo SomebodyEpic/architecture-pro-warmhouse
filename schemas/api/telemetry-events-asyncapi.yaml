@@ -1,0 +1,369 @@
+asyncapi: 2.6.0
+info:
+  title: Telemetry Events API
+  version: 1.0.0
+  description: |
+    Асинхронный API для обмена событиями телеметрии в экосистеме "Тёплый дом".
+    Используется для публикации данных с устройств и уведомлений об алертах.
+  contact:
+    name: API Support
+    email: support@warmhouse.ru
+
+servers:
+  development:
+    url: localhost:5672
+    protocol: amqp
+    description: RabbitMQ Development Server
+  production:
+    url: rabbitmq.warmhouse.ru:5672
+    protocol: amqp
+    description: RabbitMQ Production Server
+
+defaultContentType: application/json
+
+channels:
+  telemetry/readings:
+    description: Канал для публикации данных телеметрии с устройств
+    publish:
+      operationId: publishTelemetryReading
+      summary: Публикация данных телеметрии
+      description: Устройства публикуют данные телеметрии в этот канал
+      message:
+        $ref: '#/components/messages/TelemetryReading'
+    subscribe:
+      operationId: subscribeTelemetryReading
+      summary: Подписка на данные телеметрии
+      description: Сервисы подписываются для получения данных телеметрии
+      message:
+        $ref: '#/components/messages/TelemetryReading'
+
+  telemetry/alerts:
+    description: Канал для алертов и уведомлений о критических событиях
+    publish:
+      operationId: publishAlert
+      summary: Публикация алерта
+      description: Telemetry Service публикует алерты при обнаружении аномалий
+      message:
+        $ref: '#/components/messages/TelemetryAlert'
+    subscribe:
+      operationId: subscribeAlert
+      summary: Подписка на алерты
+      description: Notification Service подписывается для отправки уведомлений
+      message:
+        $ref: '#/components/messages/TelemetryAlert'
+
+  devices/state-changed:
+    description: Канал для уведомлений об изменении состояния устройств
+    publish:
+      operationId: publishDeviceStateChanged
+      summary: Публикация изменения состояния устройства
+      message:
+        $ref: '#/components/messages/DeviceStateChanged'
+    subscribe:
+      operationId: subscribeDeviceStateChanged
+      summary: Подписка на изменения состояния устройств
+      message:
+        $ref: '#/components/messages/DeviceStateChanged'
+
+  devices/commands:
+    description: Канал для команд устройствам
+    publish:
+      operationId: publishDeviceCommand
+      summary: Публикация команды устройству
+      message:
+        $ref: '#/components/messages/DeviceCommand'
+
+  devices/command-results:
+    description: Канал для результатов выполнения команд
+    publish:
+      operationId: publishCommandResult
+      summary: Публикация результата команды
+      message:
+        $ref: '#/components/messages/CommandResult'
+
+components:
+  messages:
+    TelemetryReading:
+      name: TelemetryReading
+      title: Данные телеметрии
+      summary: Сообщение с данными телеметрии от устройства
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TelemetryReadingPayload'
+      examples:
+        - name: temperatureReading
+          summary: Пример данных температуры
+          payload:
+            event_id: "evt-550e8400-e29b-41d4-a716-446655440001"
+            device_id: "550e8400-e29b-41d4-a716-446655440000"
+            house_id: "123e4567-e89b-12d3-a456-426614174000"
+            metric_type: "temperature"
+            value: 22.5
+            unit: "°C"
+            timestamp: "2024-01-15T14:30:00Z"
+            metadata:
+              sensor_accuracy: 0.1
+              battery_level: 85
+
+    TelemetryAlert:
+      name: TelemetryAlert
+      title: Алерт телеметрии
+      summary: Уведомление о критическом событии
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TelemetryAlertPayload'
+      examples:
+        - name: highTemperatureAlert
+          summary: Алерт о высокой температуре
+          payload:
+            alert_id: "alert-550e8400-e29b-41d4-a716-446655440001"
+            device_id: "550e8400-e29b-41d4-a716-446655440000"
+            house_id: "123e4567-e89b-12d3-a456-426614174000"
+            alert_type: "threshold_exceeded"
+            severity: "warning"
+            metric_type: "temperature"
+            current_value: 35.5
+            threshold_value: 30.0
+            message: "Температура превышает допустимый порог"
+            timestamp: "2024-01-15T14:30:00Z"
+
+    DeviceStateChanged:
+      name: DeviceStateChanged
+      title: Изменение состояния устройства
+      summary: Уведомление об изменении состояния устройства
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/DeviceStateChangedPayload'
+      examples:
+        - name: thermostatTurnedOn
+          summary: Термостат включен
+          payload:
+            event_id: "evt-550e8400-e29b-41d4-a716-446655440002"
+            device_id: "550e8400-e29b-41d4-a716-446655440000"
+            house_id: "123e4567-e89b-12d3-a456-426614174000"
+            previous_state:
+              is_on: false
+              properties: {}
+            new_state:
+              is_on: true
+              properties:
+                target_temperature: 22.0
+                mode: "heating"
+            changed_by: "user"
+            timestamp: "2024-01-15T14:30:00Z"
+
+    DeviceCommand:
+      name: DeviceCommand
+      title: Команда устройству
+      summary: Команда для выполнения устройством
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/DeviceCommandPayload'
+
+    CommandResult:
+      name: CommandResult
+      title: Результат команды
+      summary: Результат выполнения команды устройством
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CommandResultPayload'
+
+  schemas:
+    TelemetryReadingPayload:
+      type: object
+      required:
+        - event_id
+        - device_id
+        - metric_type
+        - value
+        - timestamp
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          description: Уникальный идентификатор события
+        device_id:
+          type: string
+          format: uuid
+          description: ID устройства
+        house_id:
+          type: string
+          format: uuid
+          description: ID дома
+        metric_type:
+          type: string
+          description: Тип метрики
+          enum:
+            - temperature
+            - humidity
+            - power_consumption
+            - brightness
+            - motion
+            - door_state
+            - battery_level
+        value:
+          type: number
+          format: double
+          description: Значение метрики
+        unit:
+          type: string
+          description: Единица измерения
+        timestamp:
+          type: string
+          format: date-time
+          description: Время измерения
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Дополнительные метаданные
+
+    TelemetryAlertPayload:
+      type: object
+      required:
+        - alert_id
+        - device_id
+        - alert_type
+        - severity
+        - message
+        - timestamp
+      properties:
+        alert_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        house_id:
+          type: string
+          format: uuid
+        alert_type:
+          type: string
+          enum:
+            - threshold_exceeded
+            - device_offline
+            - anomaly_detected
+            - battery_low
+            - sensor_malfunction
+        severity:
+          type: string
+          enum:
+            - info
+            - warning
+            - critical
+        metric_type:
+          type: string
+        current_value:
+          type: number
+        threshold_value:
+          type: number
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    DeviceStateChangedPayload:
+      type: object
+      required:
+        - event_id
+        - device_id
+        - new_state
+        - timestamp
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        house_id:
+          type: string
+          format: uuid
+        previous_state:
+          $ref: '#/components/schemas/DeviceState'
+        new_state:
+          $ref: '#/components/schemas/DeviceState'
+        changed_by:
+          type: string
+          enum:
+            - user
+            - automation
+            - system
+            - device
+        timestamp:
+          type: string
+          format: date-time
+
+    DeviceState:
+      type: object
+      properties:
+        is_on:
+          type: boolean
+        properties:
+          type: object
+          additionalProperties: true
+
+    DeviceCommandPayload:
+      type: object
+      required:
+        - command_id
+        - device_id
+        - command_type
+        - timestamp
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        command_type:
+          type: string
+          enum:
+            - turn_on
+            - turn_off
+            - set_value
+            - get_status
+            - reset
+        parameters:
+          type: object
+          additionalProperties: true
+        initiated_by:
+          type: string
+          format: uuid
+        timestamp:
+          type: string
+          format: date-time
+
+    CommandResultPayload:
+      type: object
+      required:
+        - command_id
+        - device_id
+        - status
+        - timestamp
+      properties:
+        command_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - success
+            - failed
+            - timeout
+        result:
+          type: object
+          additionalProperties: true
+        error_message:
+          type: string
+        executed_at:
+          type: string
+          format: date-time
+        timestamp:
+          type: string
+          format: date-time
+

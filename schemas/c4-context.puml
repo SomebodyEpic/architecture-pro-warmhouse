@@ -1,0 +1,22 @@
+@startuml C4_Context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Система "Тёплый дом" - Диаграмма контекста (As-Is)
+
+Person(user, "Пользователь", "Владелец дома, управляет отоплением и просматривает температуру через веб-интерфейс")
+Person(technician, "Специалист по установке", "Устанавливает и настраивает датчики температуры в домах клиентов")
+
+System(smarthome, "Система Тёплый дом", "Монолитное приложение на Go для управления отоплением и мониторинга температуры в домах пользователей")
+
+System_Ext(sensors, "Датчики температуры", "Физические устройства, установленные в домах пользователей для измерения температуры")
+System_Ext(temperature_api, "Temperature API", "Внешний сервис для получения данных о температуре с датчиков")
+
+Rel(user, smarthome, "Управляет отоплением, просматривает температуру", "HTTPS/REST")
+Rel(technician, smarthome, "Регистрирует и настраивает датчики", "HTTPS/REST")
+Rel_Back(smarthome, sensors, "Отправляет команды управления отоплением")
+Rel(smarthome, temperature_api, "Запрашивает текущую температуру", "HTTP/REST")
+
+@enduml
+

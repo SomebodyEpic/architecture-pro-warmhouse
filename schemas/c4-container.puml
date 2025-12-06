@@ -1,0 +1,60 @@
+@startuml C4_Container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Система "Тёплый дом" - Диаграмма контейнеров (To-Be)
+
+Person(user, "Пользователь", "Владелец дома, управляет умным домом через веб/мобильное приложение")
+Person(technician, "Специалист", "Устанавливает устройства")
+
+System_Boundary(smarthome_system, "Экосистема Тёплый дом") {
+    Container(api_gateway, "API Gateway", "Nginx/Kong", "Единая точка входа, маршрутизация запросов, аутентификация")
+    
+    Container(web_app, "Web Application", "React/Vue.js", "Веб-интерфейс для управления умным домом")
+    
+    Container(device_service, "Device Service", "Python/FastAPI", "Управление устройствами: регистрация, настройка, команды")
+    
+    Container(telemetry_service, "Telemetry Service", "Kotlin/Spring Boot", "Сбор, хранение и анализ телеметрии с устройств")
+    
+    Container(user_service, "User Service", "Go/Gin", "Управление пользователями, аутентификация, авторизация")
+    
+    Container(automation_service, "Automation Service", "Python/FastAPI", "Сценарии автоматизации и правила")
+    
+    Container(notification_service, "Notification Service", "Node.js", "Отправка уведомлений пользователям")
+    
+    ContainerDb(device_db, "Device Database", "PostgreSQL", "Данные об устройствах")
+    ContainerDb(telemetry_db, "Telemetry Database", "TimescaleDB", "Временные ряды телеметрии")
+    ContainerDb(user_db, "User Database", "PostgreSQL", "Данные пользователей и домов")
+    
+    ContainerQueue(message_broker, "Message Broker", "RabbitMQ/Kafka", "Асинхронная коммуникация между сервисами")
+}
+
+System_Ext(sensors, "Умные устройства", "Датчики температуры, освещение, ворота, камеры")
+System_Ext(partner_api, "API партнёров", "Интеграция с устройствами сторонних производителей")
+
+Rel(user, web_app, "Использует", "HTTPS")
+Rel(web_app, api_gateway, "API запросы", "HTTPS/REST")
+
+Rel(api_gateway, device_service, "Маршрутизирует", "HTTP/REST")
+Rel(api_gateway, telemetry_service, "Маршрутизирует", "HTTP/REST")
+Rel(api_gateway, user_service, "Маршрутизирует", "HTTP/REST")
+Rel(api_gateway, automation_service, "Маршрутизирует", "HTTP/REST")
+
+Rel(device_service, device_db, "Читает/Записывает", "SQL")
+Rel(telemetry_service, telemetry_db, "Читает/Записывает", "SQL")
+Rel(user_service, user_db, "Читает/Записывает", "SQL")
+
+Rel(device_service, message_broker, "Публикует события", "AMQP")
+Rel(telemetry_service, message_broker, "Подписывается на события", "AMQP")
+Rel(automation_service, message_broker, "Публикует/Подписывается", "AMQP")
+Rel(notification_service, message_broker, "Подписывается", "AMQP")
+
+Rel(device_service, sensors, "Управляет", "MQTT/HTTP")
+Rel(sensors, telemetry_service, "Отправляет данные", "MQTT/HTTP")
+Rel(device_service, partner_api, "Интегрируется", "HTTP/REST")
+
+Rel(technician, web_app, "Настраивает устройства", "HTTPS")
+
+@enduml
+

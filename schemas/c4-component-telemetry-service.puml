@@ -1,0 +1,50 @@
+@startuml C4_Component_TelemetryService
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Telemetry Service - Диаграмма компонентов
+
+Container_Boundary(telemetry_service, "Telemetry Service") {
+    Component(rest_controller, "REST Controller", "Spring WebFlux", "Обрабатывает HTTP запросы для получения телеметрии")
+    
+    Component(event_consumer, "Event Consumer", "Spring AMQP", "Получает события телеметрии из очереди")
+    
+    Component(telemetry_processor, "Telemetry Processor", "Kotlin Service", "Обработка и валидация данных телеметрии")
+    
+    Component(aggregation_service, "Aggregation Service", "Kotlin Service", "Агрегация данных: среднее, мин, макс за период")
+    
+    Component(alert_detector, "Alert Detector", "Kotlin Service", "Обнаружение аномалий и генерация алертов")
+    
+    Component(telemetry_repository, "Telemetry Repository", "Spring Data R2DBC", "Доступ к данным телеметрии")
+    
+    Component(cache_manager, "Cache Manager", "Redis Client", "Кэширование последних значений")
+    
+    Component(event_publisher, "Event Publisher", "Spring AMQP", "Публикация алертов и агрегированных данных")
+}
+
+ContainerDb(telemetry_db, "Telemetry Database", "TimescaleDB", "Хранение временных рядов")
+ContainerDb(cache, "Cache", "Redis", "Кэш последних значений")
+ContainerQueue(message_broker, "Message Broker", "RabbitMQ", "Очередь сообщений")
+
+Rel(rest_controller, telemetry_repository, "Запрашивает данные")
+Rel(rest_controller, aggregation_service, "Запрашивает агрегаты")
+Rel(rest_controller, cache_manager, "Читает кэш")
+
+Rel(event_consumer, telemetry_processor, "Передаёт данные")
+
+Rel(telemetry_processor, telemetry_repository, "Сохраняет")
+Rel(telemetry_processor, cache_manager, "Обновляет кэш")
+Rel(telemetry_processor, alert_detector, "Проверяет на аномалии")
+
+Rel(aggregation_service, telemetry_repository, "Агрегирует данные")
+
+Rel(alert_detector, event_publisher, "Публикует алерты")
+
+Rel(telemetry_repository, telemetry_db, "SQL запросы", "R2DBC")
+Rel(cache_manager, cache, "GET/SET", "Redis Protocol")
+Rel(event_consumer, message_broker, "Подписка", "AMQP")
+Rel(event_publisher, message_broker, "Публикация", "AMQP")
+
+@enduml
+

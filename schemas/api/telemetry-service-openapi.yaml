@@ -1,0 +1,538 @@
+openapi: 3.0.3
+info:
+  title: Telemetry Service API
+  description: API для работы с телеметрией устройств в экосистеме "Тёплый дом"
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@warmhouse.ru
+
+servers:
+  - url: http://localhost:8083/api/v1
+    description: Development server
+  - url: https://api.warmhouse.ru/telemetry/v1
+    description: Production server
+
+tags:
+  - name: telemetry
+    description: Операции с телеметрией
+  - name: aggregates
+    description: Агрегированные данные
+
+paths:
+  /telemetry:
+    get:
+      tags:
+        - telemetry
+      summary: Получить данные телеметрии
+      description: Возвращает данные телеметрии с возможностью фильтрации
+      operationId: getTelemetryData
+      parameters:
+        - name: device_id
+          in: query
+          required: true
+          description: ID устройства
+          schema:
+            type: string
+            format: uuid
+        - name: metric_type
+          in: query
+          description: Тип метрики
+          schema:
+            type: string
+            enum: [temperature, humidity, power_consumption, brightness, motion]
+        - name: from
+          in: query
+          description: Начало периода
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          description: Конец периода
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          description: Количество записей
+          schema:
+            type: integer
+            default: 100
+            maximum: 1000
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryListResponse'
+              example:
+                data:
+                  - id: "tel-001"
+                    device_id: "550e8400-e29b-41d4-a716-446655440000"
+                    metric_type: "temperature"
+                    value: 22.5
+                    unit: "°C"
+                    timestamp: "2024-01-15T14:30:00Z"
+                  - id: "tel-002"
+                    device_id: "550e8400-e29b-41d4-a716-446655440000"
+                    metric_type: "temperature"
+                    value: 22.3
+                    unit: "°C"
+                    timestamp: "2024-01-15T14:25:00Z"
+                meta:
+                  count: 2
+                  from: "2024-01-15T14:00:00Z"
+                  to: "2024-01-15T15:00:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      tags:
+        - telemetry
+      summary: Записать данные телеметрии
+      description: Записывает новые данные телеметрии от устройства
+      operationId: createTelemetryData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTelemetryRequest'
+            example:
+              device_id: "550e8400-e29b-41d4-a716-446655440000"
+              metric_type: "temperature"
+              value: 22.5
+              unit: "°C"
+              timestamp: "2024-01-15T14:30:00Z"
+              metadata:
+                sensor_accuracy: 0.1
+      responses:
+        '201':
+          description: Данные успешно записаны
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /telemetry/batch:
+    post:
+      tags:
+        - telemetry
+      summary: Записать пакет данных телеметрии
+      description: Записывает несколько записей телеметрии за один запрос
+      operationId: createTelemetryBatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTelemetryBatchRequest'
+      responses:
+        '201':
+          description: Данные успешно записаны
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchResponse'
+              example:
+                processed: 10
+                failed: 0
+                errors: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /telemetry/devices/{deviceId}/latest:
+    get:
+      tags:
+        - telemetry
+      summary: Получить последние данные устройства
+      description: Возвращает последние значения всех метрик устройства
+      operationId: getLatestTelemetry
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LatestTelemetryResponse'
+              example:
+                device_id: "550e8400-e29b-41d4-a716-446655440000"
+                metrics:
+                  temperature:
+                    value: 22.5
+                    unit: "°C"
+                    timestamp: "2024-01-15T14:30:00Z"
+                  humidity:
+                    value: 45.2
+                    unit: "%"
+                    timestamp: "2024-01-15T14:30:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /telemetry/aggregates:
+    get:
+      tags:
+        - aggregates
+      summary: Получить агрегированные данные
+      description: Возвращает агрегированные данные телеметрии за период
+      operationId: getAggregatedData
+      parameters:
+        - name: device_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: metric_type
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: aggregation
+          in: query
+          required: true
+          description: Тип агрегации
+          schema:
+            type: string
+            enum: [hourly, daily, weekly, monthly]
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AggregatedDataResponse'
+              example:
+                device_id: "550e8400-e29b-41d4-a716-446655440000"
+                metric_type: "temperature"
+                aggregation: "hourly"
+                data:
+                  - period_start: "2024-01-15T14:00:00Z"
+                    period_end: "2024-01-15T15:00:00Z"
+                    min: 21.5
+                    max: 23.2
+                    avg: 22.4
+                    count: 12
+                  - period_start: "2024-01-15T15:00:00Z"
+                    period_end: "2024-01-15T16:00:00Z"
+                    min: 22.0
+                    max: 24.1
+                    avg: 23.0
+                    count: 12
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /telemetry/houses/{houseId}/summary:
+    get:
+      tags:
+        - aggregates
+      summary: Получить сводку по дому
+      description: Возвращает сводную информацию по всем устройствам дома
+      operationId: getHouseSummary
+      parameters:
+        - name: houseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      description: Уникальный идентификатор устройства
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    TelemetryData:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        metric_type:
+          type: string
+        value:
+          type: number
+          format: double
+        unit:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties: true
+
+    TelemetryResponse:
+      allOf:
+        - $ref: '#/components/schemas/TelemetryData'
+
+    TelemetryListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelemetryData'
+        meta:
+          type: object
+          properties:
+            count:
+              type: integer
+            from:
+              type: string
+              format: date-time
+            to:
+              type: string
+              format: date-time
+
+    CreateTelemetryRequest:
+      type: object
+      required:
+        - device_id
+        - metric_type
+        - value
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        metric_type:
+          type: string
+          minLength: 1
+          maxLength: 50
+        value:
+          type: number
+          format: double
+        unit:
+          type: string
+          maxLength: 20
+        timestamp:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties: true
+
+    CreateTelemetryBatchRequest:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateTelemetryRequest'
+          minItems: 1
+          maxItems: 100
+
+    BatchResponse:
+      type: object
+      properties:
+        processed:
+          type: integer
+        failed:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              error:
+                type: string
+
+    LatestTelemetryResponse:
+      type: object
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        metrics:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              value:
+                type: number
+              unit:
+                type: string
+              timestamp:
+                type: string
+                format: date-time
+
+    AggregatedDataResponse:
+      type: object
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        metric_type:
+          type: string
+        aggregation:
+          type: string
+          enum: [hourly, daily, weekly, monthly]
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              period_start:
+                type: string
+                format: date-time
+              period_end:
+                type: string
+                format: date-time
+              min:
+                type: number
+              max:
+                type: number
+              avg:
+                type: number
+              count:
+                type: integer
+
+    HouseSummaryResponse:
+      type: object
+      properties:
+        house_id:
+          type: string
+          format: uuid
+        devices_count:
+          type: integer
+        online_devices:
+          type: integer
+        summary:
+          type: array
+          items:
+            type: object
+            properties:
+              device_id:
+                type: string
+                format: uuid
+              device_name:
+                type: string
+              device_type:
+                type: string
+              latest_reading:
+                type: object
+                properties:
+                  metric_type:
+                    type: string
+                  value:
+                    type: number
+                  unit:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: Не авторизован
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []
+

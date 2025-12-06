@@ -1,0 +1,166 @@
+@startuml C4_Code_DeviceService
+!theme plain
+
+title Device Service - Диаграмма классов (Code Level)
+
+package "API Layer" {
+    class DeviceController {
+        - device_service: DeviceService
+        - device_registry: DeviceRegistry
+        + get_devices(): List[DeviceResponse]
+        + get_device(device_id: UUID): DeviceResponse
+        + create_device(request: CreateDeviceRequest): DeviceResponse
+        + update_device(device_id: UUID, request: UpdateDeviceRequest): DeviceResponse
+        + delete_device(device_id: UUID): void
+        + send_command(device_id: UUID, command: DeviceCommand): CommandResponse
+    }
+}
+
+package "Domain Layer" {
+    class DeviceService {
+        - repository: DeviceRepository
+        - command_handler: CommandHandler
+        - state_manager: StateManager
+        - event_publisher: EventPublisher
+        + register_device(device: Device): Device
+        + update_device(device_id: UUID, data: DeviceUpdate): Device
+        + remove_device(device_id: UUID): void
+        + execute_command(device_id: UUID, command: Command): CommandResult
+        + get_device_state(device_id: UUID): DeviceState
+    }
+    
+    class DeviceRegistry {
+        - repository: DeviceRepository
+        + find_by_id(device_id: UUID): Device
+        + find_by_house(house_id: UUID): List[Device]
+        + find_by_type(device_type: DeviceType): List[Device]
+        + register(device: Device): Device
+        + unregister(device_id: UUID): void
+    }
+    
+    class CommandHandler {
+        - protocol_adapter: ProtocolAdapter
+        - event_publisher: EventPublisher
+        + handle(device: Device, command: Command): CommandResult
+        + validate_command(device: Device, command: Command): bool
+    }
+    
+    class StateManager {
+        - repository: DeviceRepository
+        - event_publisher: EventPublisher
+        + get_state(device_id: UUID): DeviceState
+        + update_state(device_id: UUID, state: DeviceState): void
+        + on_state_change(callback: Callable): void
+    }
+    
+    class EventPublisher {
+        - message_broker: MessageBroker
+        + publish(event: DomainEvent): void
+        + publish_device_registered(device: Device): void
+        + publish_device_state_changed(device_id: UUID, state: DeviceState): void
+        + publish_command_executed(device_id: UUID, command: Command): void
+    }
+}
+
+package "Domain Models" {
+    class Device {
+        + id: UUID
+        + name: str
+        + type: DeviceType
+        + house_id: UUID
+        + serial_number: str
+        + status: DeviceStatus
+        + created_at: datetime
+        + updated_at: datetime
+    }
+    
+    enum DeviceType {
+        THERMOSTAT
+        TEMPERATURE_SENSOR
+        LIGHT
+        GATE
+        CAMERA
+        MOTION_SENSOR
+    }
+    
+    enum DeviceStatus {
+        ONLINE
+        OFFLINE
+        ERROR
+        MAINTENANCE
+    }
+    
+    class DeviceState {
+        + device_id: UUID
+        + is_on: bool
+        + properties: dict
+        + last_updated: datetime
+    }
+    
+    class Command {
+        + id: UUID
+        + type: CommandType
+        + parameters: dict
+        + timestamp: datetime
+    }
+    
+    enum CommandType {
+        TURN_ON
+        TURN_OFF
+        SET_VALUE
+        GET_STATUS
+        RESET
+    }
+}
+
+package "Infrastructure Layer" {
+    class DeviceRepository {
+        - db_session: AsyncSession
+        + get_by_id(device_id: UUID): Device
+        + get_all(): List[Device]
+        + save(device: Device): Device
+        + update(device: Device): Device
+        + delete(device_id: UUID): void
+    }
+    
+    class ProtocolAdapter <<interface>> {
+        + send_command(device: Device, command: Command): CommandResult
+        + get_status(device: Device): DeviceState
+    }
+    
+    class MQTTAdapter {
+        - mqtt_client: MQTTClient
+        + send_command(device: Device, command: Command): CommandResult
+        + get_status(device: Device): DeviceState
+    }
+    
+    class HTTPAdapter {
+        - http_client: AsyncHttpClient
+        + send_command(device: Device, command: Command): CommandResult
+        + get_status(device: Device): DeviceState
+    }
+}
+
+' Relationships
+DeviceController --> DeviceService
+DeviceController --> DeviceRegistry
+DeviceService --> DeviceRepository
+DeviceService --> CommandHandler
+DeviceService --> StateManager
+DeviceService --> EventPublisher
+DeviceRegistry --> DeviceRepository
+CommandHandler --> ProtocolAdapter
+CommandHandler --> EventPublisher
+StateManager --> DeviceRepository
+StateManager --> EventPublisher
+
+ProtocolAdapter <|.. MQTTAdapter
+ProtocolAdapter <|.. HTTPAdapter
+
+Device --> DeviceType
+Device --> DeviceStatus
+DeviceState --> Device
+Command --> CommandType
+
+@enduml
+
